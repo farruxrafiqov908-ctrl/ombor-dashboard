@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ombor Dashboard — G-92 / P-14</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ombor" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #0f172a;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .title-wrap h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .status { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, select, input {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 12px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    main { max-width: 1180px; margin: 0 auto; padding: 16px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .filters {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 760px) { .filters { grid-template-columns: 1fr 1fr; } }
+    .banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { font-size: 12px; text-transform: uppercase; color: var(--muted); background: #f1f5f9; }
+    tr.low td:last-child, tr.low td:nth-child(6), tr.low td:nth-child(7) {
+      font-weight: 700;
+      color: var(--warn-text);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <h1>Ombor Dashboard</h1>
+      <div class="status" id="statusText">Yuklanmoqda...</div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="syncBtn" type="button">Sinxronlash</button>
+      <button id="exportBtn" type="button">CSV yuklash</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="banner" id="banner"></div>
+
+    <section class="kpis">
+      <div class="kpi"><div class="label">Jami qoldiq</div><div class="val" id="kpiTotal">0</div></div>
+      <div class="kpi"><div class="label">G-92</div><div class="val" id="kpiG92">0</div></div>
+      <div class="kpi"><div class="label">P-14</div><div class="val" id="kpiP14">0</div></div>
+      <div class="kpi"><div class="label">Ombor</div><div class="val" id="kpiOmbor">0</div></div>
+      <div class="kpi"><div class="label">Kam qolgan (&le;5)</div><div class="val" id="kpiLow">0</div></div>
+    </section>
+
+    <section class="filters">
+      <input id="searchInput" type="search" placeholder="Nomi yoki ID bo‘yicha qidirish..." />
+      <select id="seasonFilter"><option value="">Barcha mavsum</option></select>
+      <select id="ageFilter"><option value="">Barcha yosh</option></select>
+      <select id="stockFilter">
+        <option value="">Barcha holat</option>
+        <option value="low">Kam qolgan (&le;5)</option>
+        <option value="transfer">Omborda bor, do‘konda 0</option>
+      </select>
+    </section>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Rang</th>
+            <th>Nomi</th>
+            <th>Yoshi</th>
+            <th>Mavsumi</th>
+            <th>G-92</th>
+            <th>P-14</th>
+            <th>Ombor</th>
+            <th>Jami</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbz8o7qJl-9zWL9qQ_TraHOUfYZtCkZE6jLQG9YvQcenmJf4NoL2J4cDSG4Anz7848Gc-Q/exec";
+    const CACHE_KEY = "ombor_dashboard_cache_v1";
+
+    let allRows = [];
+    let filteredRows = [];
+
+    const els = {
+      status: document.getElementById("statusText"),
+      banner: document.getElementById("banner"),
+      tbody: document.getElementById("tbody"),
+      search: document.getElementById("searchInput"),
+      season: document.getElementById("seasonFilter"),
+      age: document.getElementById("ageFilter"),
+      stock: document.getElementById("stockFilter"),
+      kpiTotal: document.getElementById("kpiTotal"),
+      kpiG92: document.getElementById("kpiG92"),
+      kpiP14: document.getElementById("kpiP14"),
+      kpiOmbor: document.getElementById("kpiOmbor"),
+      kpiLow: document.getElementById("kpiLow"),
+    };
+
+    const num = (v) => {
+      const n = Number(String(v ?? 0).replace(/[^\d.-]/g, ""));
+      return Number.isFinite(n) ? n : 0;
+    };
+
+    function normalizeRows(raw) {
+      const list = Array.isArray(raw) ? raw : (raw?.data || raw?.items || raw?.rows || []);
+      return list.map((r, i) => ({
+        id: r.ID ?? r.id ?? i + 1,
+        rang: r.Rang ?? r.rang ?? "",
+        nomi: r.Nomi ?? r.nomi ?? "",
+        yoshi: r.Yoshi ?? r.yoshi ?? "",
+        mavsumi: r.Mavsumi ?? r.mavsumi ?? "",
+        g92: num(r["G-92"] ?? r.g92),
+        p14: num(r["P-14"] ?? r.p14),
+        ombor: num(r.Ombor ?? r.ombor),
+      }));
+    }
+
+    function populateFilters(rows) {
+      const seasons = [...new Set(rows.map(r => r.mavsumi).filter(Boolean))].sort();
+      const ages = [...new Set(rows.map(r => r.yoshi).filter(Boolean))].sort();
+
+      const curSeason = els.season.value;
+      const curAge = els.age.value;
+
+      els.season.innerHTML = '<option value="">Barcha mavsum</option>' +
+        seasons.map(s => `<option value="${s}">${s}</option>`).join("");
+      els.age.innerHTML = '<option value="">Barcha yosh</option>' +
+        ages.map(a => `<option value="${a}">${a}</option>`).join("");
+
+      els.season.value = curSeason;
+      els.age.value = curAge;
+    }
+
+    function render() {
+      const q = els.search.value.trim().toLowerCase();
+      const s = els.season.value;
+      const a = els.age.value;
+      const st = els.stock.value;
+
+      filteredRows = allRows.filter(r => {
+        const total = r.g92 + r.p14 + r.ombor;
+        const matchQ = !q || String(r.id).toLowerCase().includes(q) || String(r.nomi).toLowerCase().includes(q);
+        const matchS = !s || r.mavsumi === s;
+        const matchA = !a || r.yoshi === a;
+        let matchSt = true;
+        if (st === "low") matchSt = total <= 5;
+        if (st === "transfer") matchSt = r.ombor > 0 && (r.g92 === 0 || r.p14 === 0);
+        return matchQ && matchS && matchA && matchSt;
+      });
+
+      const sumG92 = filteredRows.reduce((acc, r) => acc + r.g92, 0);
+      const sumP14 = filteredRows.reduce((acc, r) => acc + r.p14, 0);
+      const sumOmbor = filteredRows.reduce((acc, r) => acc + r.ombor, 0);
+      const lowCount = filteredRows.filter(r => (r.g92 + r.p14 + r.ombor) <= 5).length;
+
+      els.kpiTotal.textContent = sumG92 + sumP14 + sumOmbor;
+      els.kpiG92.textContent = sumG92;
+      els.kpiP14.textContent = sumP14;
+      els.kpiOmbor.textContent = sumOmbor;
+      els.kpiLow.textContent = lowCount;
+
+      els.tbody.innerHTML = filteredRows.length
+        ? filteredRows.map(r => {
+            const total = r.g92 + r.p14 + r.ombor;
+            const lowClass = total <= 5 ? ' class="low"' : "";
+            return `<tr${lowClass}>
+              <td>${r.id}</td>
+              <td>${r.rang}</td>
+              <td>${r.nomi}</td>
+              <td>${r.yoshi}</td>
+              <td>${r.mavsumi}</td>
+              <td>${r.g92}</td>
+              <td>${r.p14}</td>
+              <td>${r.ombor}</td>
+              <td><span class="badge">${total}</span></td>
+            </tr>`;
+          }).join("")
+        : '<tr><td colspan="9">Ma’lumot topilmadi</td></tr>';
+    }
+
+    async function loadData(manual = false) {
+      els.status.textContent = manual ? "Sinxronlanmoqda..." : "Yuklanmoqda...";
+      els.banner.style.display = "none";
+
+      try {
+        const res = await fetch(API_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const json = await res.json();
+        allRows = normalizeRows(json);
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), rows: allRows }));
+        populateFilters(allRows);
+        render();
+        const timeStr = new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" });
+        els.status.textContent = `Ulangan • Oxirgi yangilanish: ${timeStr}`;
+      } catch (err) {
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          allRows = parsed.rows || [];
+          populateFilters(allRows);
+          render();
+          const t = new Date(parsed.ts).toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" });
+          els.status.textContent = `Oflayn kesh • ${t}`;
+          els.banner.textContent = "Server bilan ulanib bo‘lmadi. Oxirgi saqlangan (kesh) ma’lumotlar ko‘rsatilyapti.";
+          els.banner.style.display = "block";
+        } else {
+          els.status.textContent = "Ulanish xatosi";
+          els.banner.textContent = "Ma’lumot yuklanmadi. Apps Script’da 'Who has access: Anyone' ekanini tekshiring.";
+          els.banner.style.display = "block";
+        }
+      }
+    }
+
+    function exportCsv() {
+      const headers = ["ID", "Rang", "Nomi", "Yoshi", "Mavsumi", "G-92", "P-14", "Ombor", "Jami"];
+      const lines = [headers.join(",")];
+      for (const r of filteredRows) {
+        const total = r.g92 + r.p14 + r.ombor;
+        const row = [r.id, r.rang, r.nomi, r.yoshi, r.mavsumi, r.g92, r.p14, r.ombor, total]
+          .map(v => `"${String(v).replace(/"/g, '""')}"`);
+        lines.push(row.join(","));
+      }
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "mahsulotlar.csv";
+      a.click();
+    }
+
+    document.getElementById("syncBtn").addEventListener("click", () => loadData(true));
+    document.getElementById("exportBtn").addEventListener("click", exportCsv);
+    [els.search, els.season, els.age, els.stock].forEach(el => el.addEventListener("input", render));
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+
+    loadData(false);
+  </script>
+</body>
+</html>
