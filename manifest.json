@@ -1,6 +1,6 @@
 {
-  "name": "Ombor Dashboard",
-  "short_name": "Ombor",
+  "name": "Ombor CRM Dashboard",
+  "short_name": "Ombor CRM",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
